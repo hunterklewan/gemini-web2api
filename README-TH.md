@@ -117,7 +117,7 @@ Extension `Gemini Auto Cookie Sync (Web2API)` ส่งคุกกี้ `gemin
   `GEMINI_WEB2API_RUNDIR="$HOME/.gemini-web2api" sh standalone/start.sh`
   `GEMINI_WEB2API_RUNDIR="$HOME/.gemini-web2api" sh standalone/stop.sh`
 - พอร์ตเหมือนเดิม: server 8081, bridge 8010, direct proxy 18444; bridge จะใช้ `accounts.json` ใน `$RUNDIR` โดยอัตโนมัติ
-- ถ้าไม่需要使用 direct proxy บน macOS สามารถตั้ง `GEMINI_WEB2API_PROXY_URL=""` ตอนรัน bridge ได้
+- ถ้าไม่ต้องการใช้ direct proxy บน macOS สามารถตั้ง `GEMINI_WEB2API_PROXY_URL=""` ตอนรัน bridge ได้
 
 ## Admin UI / API
 

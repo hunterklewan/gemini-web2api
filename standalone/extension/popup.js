@@ -51,8 +51,11 @@ function renderResult(r) {
   }
 }
 
+let cachedConfig = null;
+
 async function refresh() {
   const cfg = await api.runtime.sendMessage({ type: "get-config" });
+  cachedConfig = cfg || null;
   $("bridge").textContent = "bridge: " + ((cfg && cfg.bridge) || "");
   const status = await api.runtime.sendMessage({ type: "check-cookies" });
   renderCookies(status);
@@ -82,9 +85,8 @@ $("syncNow").addEventListener("click", syncNow);
 
 $("openOptions").addEventListener("click", () => api.runtime.openOptionsPage());
 
-$("openAdmin").addEventListener("click", async () => {
-  const cfg = await api.runtime.sendMessage({ type: "get-config" });
-  const url = (cfg && cfg.adminUrl) || "http://127.0.0.1:8081/admin";
+$("openAdmin").addEventListener("click", () => {
+  const url = (cachedConfig && cachedConfig.adminUrl) || "http://127.0.0.1:8081/admin";
   if (api.tabs && api.tabs.create) api.tabs.create({ url });
   else window.open(url, "_blank");
 });

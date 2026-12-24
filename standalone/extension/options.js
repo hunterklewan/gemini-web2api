@@ -37,7 +37,13 @@ async function load() {
 async function ensurePermission(bridgeUrl) {
   const u = validHttpUrl(bridgeUrl);
   if (!u) throw new Error("Bridge URL ไม่ถูกต้อง");
-  const granted = await api.permissions.request({ origins: [u.origin + "/*"] });
+  // Host match patterns cover every port on the host and must NOT include :port.
+  const origin = u.protocol + "//" + u.hostname + "/*";
+  if (api.permissions && api.permissions.contains) {
+    const already = await api.permissions.contains({ origins: [origin] });
+    if (already) return;
+  }
+  const granted = await api.permissions.request({ origins: [origin] });
   if (!granted) throw new Error("ไม่ได้อนุญาตให้ extension เข้าถึง bridge URL นี้");
 }
 

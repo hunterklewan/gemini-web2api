@@ -5,7 +5,9 @@ Fork of https://github.com/ikhsan3adi/gemini-web2api at main commit
 
 - `standalone/` — helper scripts for Android (direct CONNECT proxy, cookie bridge
   on 8010, start/stop scripts) and the updated `Gemini Auto Cookie Sync` extension
-  (v2.2.2 source + zip/xpi).
+  (v2.2.3 source + zip/xpi).
 - `README-TH.md` — Thai setup and usage guide.
 
 No API keys, cookies, config, accounts, or logs are included.
+
+- `standalone/start.sh` works on macOS/Linux/Android; set `GEMINI_WEB2API_RUNDIR` to a folder holding the platform binary and `config.json`. Bridge settings can be overridden with `GEMINI_WEB2API_ACCOUNTS_FILE`, `GEMINI_WEB2API_PROXY_URL`, `GEMINI_WEB2API_SERVER_URL`.

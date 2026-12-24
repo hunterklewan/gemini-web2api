@@ -14,7 +14,7 @@ standalone/
 ├── stop.sh                   # ปิดทั้งสามตัว
 ├── direct-connect-proxy.py   # CONNECT proxy สำหรับ DNS ของ binary Go บน Android
 ├── bridge.py                 # bridge 8010 รับคุกกี้จาก extension -> Admin API 8081
-└── extension/                # source extension v2.2.2 + ไฟล์ build ใน extension/dist/
+└── extension/                # source extension v2.2.3 + ไฟล์ build ใน extension/dist/
 README-TH.md                  # เอกสารนี้
 ```
 
@@ -75,35 +75,49 @@ OpenCode จะส่ง `reasoning_effort` ไปเซิร์ฟเวอร
 
 ถ้าแก้ config แล้วไม่เห็นโมเดล/ variant ใหม่ ให้ `/reload` หรือเปิดแชทใหม่
 
-## Extension ซิงก์คุกกี้ (v2.2.2)
+## Extension ซิงก์คุกกี้ (v2.2.3)
 
 Extension `Gemini Auto Cookie Sync (Web2API)` ส่งคุกกี้ `gemini.google.com` เข้า bridge 8010
 อัตโนมัติทุก 10 นาที, เมื่อคุกกี้เปลี่ยน และเมื่อเปิด popup (force sync)
 
 ไฟล์ติดตั้ง:
 
-- Chrome/Lemur: `standalone/extension/dist/gemini-auto-cookie-sync-2.2.2.zip`
-  (หรือ `/storage/emulated/0/Download/gemini-auto-cookie-sync-2.2.2.zip`)
-- Firefox Nightly: `standalone/extension/dist/gemini-auto-cookie-sync-2.2.2.xpi`
-  (หรือ `/storage/emulated/0/Download/gemini-auto-cookie-sync-2.2.2.xpi`)
+- Chrome/Chromium/Edge/Brave (Desktop) หรือ Lemur (Android ที่รองรับ): `standalone/extension/dist/gemini-auto-cookie-sync-2.2.3.zip`
+  (หรือ `/storage/emulated/0/Download/gemini-auto-cookie-sync-2.2.3.zip`)
+- Firefox Nightly: `standalone/extension/dist/gemini-auto-cookie-sync-2.2.3.xpi`
+  (หรือ `/storage/emulated/0/Download/gemini-auto-cookie-sync-2.2.3.xpi`)
 
-> แนะนำ Firefox สำหรับ Gemini Web Pro: Chrome/Lemur มักขาด `__Secure-1PSIDTS` และติด DBSC (device-bound)
-> ทำให้เรียกโมเดล Pro ไม่ผ่านแม้คุกกี้จะถูกส่งเข้ากล่อง
+> **Chrome/Chromium:** ใช้ได้บน Chrome Desktop / Edge / Brave / Chromium (แตก ZIP แล้ว Load unpacked) และ Lemur/Chromium ที่รองรับ ZIP
+> **Google Chrome บน Android ยังไม่รองรับ extension** — บน Android ให้ใช้ Firefox Nightly (XPI) หรือ Lemur/Chromium
+> **DBSC:** Chrome ที่ล็อกอิน Google อาจผูกคุกกี้กับอุปกรณ์ ทำให้ `__Secure-1PSIDTS` ใช้ต่อจากเซิร์ฟเวอร์ไม่ได้ (401/403) โดยเฉพาะPro — แนะนำ Firefox Nightly
 
 วิธีใช้:
 
 1. เปิด `start.sh` ให้ทั้งสามพอร์ตทำงานก่อน
-2. ติดตั้ง/อัปเดต extension เป็น v2.2.2 (ถ้ามีเวอร์ชันเก่าให้ reload หรือลบตัวเก่าทิ้ง)
+2. ติดตั้ง/อัปเดต extension เป็น v2.2.3 (Chrome Desktop: แตก ZIP แล้ว Load unpacked; Firefox: ติดตั้ง XPI; Lemur: Load extension/zip)
 3. เปิด Options ของ extension ตรวจค่า
    - Bridge URL: `http://127.0.0.1:8010`
    - Admin URL: `http://127.0.0.1:8081/admin`
-4. ล็อกอิน Google Gemini ด้วยบัญชีที่ต้องการ แล้วกด **Sync now** (หรือเปิด popup ใน v2.2.2 จะ force sync เอง)
+4. ล็อกอิน Google Gemini ด้วยบัญชีที่ต้องการ แล้วกด **Sync now** (หรือเปิด popup ใน v2.2.3 จะ force sync เอง)
 5. สลับไปบัญชี Google ถัดไปแล้วกด Sync now ซ้ำ ระบบจะเพิ่มเป็น `account-2`, `account-3`, ... ในพูล
 6. ทดสอบใน extension ได้ที่ปุ่ม “ทดสอบ bridge” ต้องขึ้น `bridge ทำงาน (upstream ต่อได้)`
 7. ตรวจพูลด้วย `curl --noproxy '*' -s http://127.0.0.1:8010/status`
 
 พูลมี 5 บัญชี (healthy ทั้งหมด), หมุนอัตโนมัติเมื่อโดนโควต้า/429 หรือ 401 โดยไม่ต้องรีสตาร์ท OpenCode
 เมื่อสลับบัญชีแล้ว sync บัญชีเดิมซ้ำ ระบบจะอัปเดตคุกกี้ในที่เดิมและล้างสถานะ cooldown
+
+## ใช้งานบน macOS
+- Extension ใช้ได้เหมือนกัน: Chrome/Chromium/Edge/Brave (ZIP แตกแล้ว Load unpacked) และ Firefox (XPI)
+- ตัวเซิร์ฟเวอร์ใช้ release ทางการของ upstream (มีทั้ง Apple Silicon และ Intel):
+  - Apple Silicon: `gemini-web2api_1.5.0_darwin_arm64.tar.gz`
+  - Intel: `gemini-web2api_1.5.0_darwin_amd64.tar.gz`
+  - ดาวน์โหลดจาก https://github.com/ikhsan3adi/gemini-web2api/releases (หรือ build เองด้วย Go จาก main ถ้าต้องการ build ใหม่กว่า v1.5.0)
+- แตกไฟล์แล้ววาง binary `gemini-web2api` กับ `config.json` ไว้ในโฟลเดอร์ runtime เช่น `~/.gemini-web2api/` (ต้องมี Python 3 สำหรับ bridge/proxy)
+- เริ่ม/หยุดทั้ง stack:
+  `GEMINI_WEB2API_RUNDIR="$HOME/.gemini-web2api" sh standalone/start.sh`
+  `GEMINI_WEB2API_RUNDIR="$HOME/.gemini-web2api" sh standalone/stop.sh`
+- พอร์ตเหมือนเดิม: server 8081, bridge 8010, direct proxy 18444; bridge จะใช้ `accounts.json` ใน `$RUNDIR` โดยอัตโนมัติ
+- ถ้าไม่需要使用 direct proxy บน macOS สามารถตั้ง `GEMINI_WEB2API_PROXY_URL=""` ตอนรัน bridge ได้
 
 ## Admin UI / API
 

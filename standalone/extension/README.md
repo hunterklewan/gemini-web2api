@@ -1,6 +1,6 @@
-# Gemini Auto Cookie Sync (Web2API) v2.2.2
+# Gemini Auto Cookie Sync (Web2API) v2.2.3
 
-Extension สำหรับ Chrome/Lemur/Firefox ที่ดึง cookie ของ `google.com` / `gemini.google.com` ในบราวเซอร์ แล้วส่งเข้า Gemini-Web2API v1.5.1 (ikhsan3adi) ผ่าน local bridge อัตโนมัติ
+Extension สำหรับ **Google Chrome / Chromium / Edge / Brave / Lemur** และ **Firefox** ที่ดึง cookie ของ `google.com` / `gemini.google.com` ในบราวเซอร์ แล้วส่งเข้า Gemini-Web2API v1.5.1 (ikhsan3adi) ผ่าน local bridge อัตโนมัติ
 
 ## ส่วนประกอบ
 - `background.js` — อ่าน cookie และส่งไป `POST http://127.0.0.1:8010/sync`
@@ -8,35 +8,57 @@ Extension สำหรับ Chrome/Lemur/Firefox ที่ดึง cookie ข�
   - ตรวจเร็วขึ้นทุกครั้งที่ cookie สำคัญเปลี่ยน เช่น `__Secure-1PSIDTS`, `OSID`, `__Secure-1PSID`
   - ส่งแบบ `force=false` สำหรับอัตโนมัติ (ข้ามถ้าเซิร์ฟเวอร์มีบัญชีพร้อมใช้อยู่แล้ว) และ `force=true` สำหรับปุ่ม Sync now
   - เปิดป๊อปอัป extension แล้วจะซิงก์ `force=true` อัตโนมัติ (สลับบัญชีในเบราว์เซอร์ → เปิดป๊อปอัป → บัญชีใหม่เข้าพูลทันที; ปุ่ม Sync now กดซ้ำได้)
-  - สแกนทั้ง cookie ปกติและ partitioned cookies (`partitionKey`) — สำหรับ Chrome/Lemur
-- `/storage/emulated/0/Documents/Codex/gemini/gemini-web2api-ikhsan/bridge.py` — bridge ในเครื่อง (`127.0.0.1:8010`) ที่รับ cookie จาก extension แล้วเรียก Admin API ของเซิร์ฟเวอร์ใหม่ (`127.0.0.1:8081`) โดยไม่มี `Origin` header
+  - สแกนทุก cookie store, cookie ปกติ, partitioned cookies (`partitionKey`, Chrome 116+) และหลาย top-level site
+- `manifest.json` — manifest สำหรับ Chrome / Chromium / Edge / Brave / Lemur (MV3 service worker)
+- `manifest.firefox.json` — manifest สำหรับ Firefox (MV3 background scripts + Gecko id เดิม `gemini-web2api-mag1c-sync@local.dev`)
+- `build.py` — สร้าง ZIP (Chrome/Chromium) และ XPI (Firefox) แบบ flat 8 ไฟล์
+- `/storage/emulated/0/Documents/Codex/gemini/gemini-web2api-ikhsan/bridge.py` — bridge ในเครื่อง (`127.0.0.1:8010`) ที่รับ cookie จาก extension แล้วเรียก Admin API ของเซิร์ฟเวอร์ (`127.0.0.1:8081`) โดยไม่มี `Origin` header
 
-## ติดตั้งบน Chrome / Lemur
+## ไฟล์ติดตั้ง
+- **Chrome / Chromium / Edge / Brave / Lemur:** `gemini-auto-cookie-sync-2.2.3.zip`
+- **Firefox Nightly (แนะนำสำหรับ Gemini Web Pro):** `gemini-auto-cookie-sync-2.2.3.xpi`
+
+## ติดตั้งบน Google Chrome / Chromium / Edge / Brave (Desktop)
 1. ตรวจว่า bridge รันอยู่: `sh /storage/emulated/0/Documents/Codex/gemini/gemini-web2api-ikhsan/start.sh` แล้วทดสอบ `curl --noproxy '*' http://127.0.0.1:8010/health`
-2. เปิด Lemur → Extensions → Developer mode → Load extension/zip → เลือก `gemini-auto-cookie-sync-2.2.2.zip`
-3. เปิดหน้า `gemini.google.com` ให้ล็อกอินอยู่
-4. เปิดป๊อปอัปของ extension → ระบบจะซิงก์อัตโนมัติ (หรือกด **Sync now** ซ้ำ) → ดูสถานะ cookie และผลการซิงก์
-5. ดูผลในป๊อปอัป หรือใน Admin: `http://127.0.0.1:8081/admin`
+2. แตกไฟล์ `gemini-auto-cookie-sync-2.2.3.zip` ไว้ในโฟลเดอร์ถาวร (ต้องเห็น `manifest.json` อยู่ด้านในสุด)
+3. เปิด `chrome://extensions` (Edge ใช้ `edge://extensions`, Brave ใช้ `brave://extensions`) → เปิด **Developer mode**
+4. กด **Load unpacked** → เลือกโฟลเดอร์ที่แตกไว้
+5. เปิด `gemini.google.com` ให้ล็อกอินอยู่
+6. เปิดป๊อปอัปของ extension → ระบบจะซิงก์อัตโนมัติ (หรือกด **Sync now** ซ้ำ) → ดูสถานะ cookie และผลการซิงก์
+7. ดูผลในป๊อปอัป หรือใน Admin: `http://127.0.0.1:8081/admin`
 
-## ติดตั้งบน Firefox Nightly (Android) — แนะนำ
-Firefox ไม่ผูก session แบบ DBSC จึงมี `__Secure-1PSIDTS` ให้ใช้จริง (extension นี้ unsigned ต้องใช้ Nightly)
+หมายเหตุ: Chrome Desktop ไม่มีปุ่มโหลด `.zip` ตรง ๆ ให้แตก ZIP แล้ว Load unpacked; ถ้าใช้ Lemur/Chromium ที่รองรับ ให้กด Load extension/zip แล้วเลือก ZIP ได้เลย
+
+## ติดตั้งบน Lemur (Android)
+1. เปิด Lemur → Extensions → Developer mode → Load extension/zip → เลือก `gemini-auto-cookie-sync-2.2.3.zip` (หรือโหลดจากโฟลเดอร์ `extension/` แบบ unpacked)
+2. เปิด `gemini.google.com` ให้ล็อกอินอยู่
+3. เปิดป๊อปอัป extension → ซิงก์อัตโนมัติ หรือกด **Sync now**
+4. Admin: `http://127.0.0.1:8081/admin`
+
+## ติดตั้งบน Firefox Nightly (Android / Desktop) — แนะนำสำหรับบัญชี Pro
+Firefox ไม่ผูก session แบบ DBSC จึงมี `__Secure-1PSIDTS` ให้ใช้จริง (extension นี้ unsigned ต้องใช้ Nightly หรือ Firefox ที่ปิด signature check)
 
 1. ติดตั้ง Firefox Nightly จาก Play Store
 2. Settings → About Firefox → แตะโลโก้ 5 ครั้ง (เปิด debug menu)
 3. Settings → Secret settings / Debug menu → เปิด **Install extension from file**
 4. เปิด `about:config` → ค้นหา `xpinstall.signatures.required` → ตั้งเป็น `false`
-5. Settings → Install extension from file → เลือก `/storage/emulated/0/Download/gemini-auto-cookie-sync-2.2.2.xpi`
+5. Settings → Install extension from file → เลือก `gemini-auto-cookie-sync-2.2.3.xpi` (ถ้ามีเวอร์ชันเก่าติดตั้งอยู่ จะอัปเดตทับได้ทันทีเพราะ id เดิม)
 6. ล็อกอิน `gemini.google.com` ใน Firefox
-7. เปิดป๊อปอัป extension → ระบบจะซิงก์อัตโนมัติ (หรือกด **Sync now** ซ้ำ) → ดูสถานะ cookie และผลการซิงก์
+7. เปิดป๊อปอัป extension → ระบบจะซิงก์อัตโนมัติ (หรือกด **Sync now** ซ้ำ)
 8. ดูผลใน Admin: `http://127.0.0.1:8081/admin`
+
+## Google Chrome บน Android
+- **Google Chrome (Android) ยังไม่รองรับ extension** จึงติดตั้งไฟล์ ZIP/XPI ไม่ได้
+- บนมือถือ Android ให้ใช้ **Firefox Nightly (XPI)** หรือ **Lemur / Chromium ที่รองรับ extension (ZIP)**
+- Chrome Desktop ใช้งาน extension นี้ได้ตามขั้นตอนด้านบน แต่ถ้าบัญชี Google ถูกผูก DBSC อาจซิงก์แล้วทดสอบ upstream ไม่ผ่าน (ดูหมายเหตุด้านล่าง)
 
 ## ตั้งค่า
 - Bridge URL: ค่าเริ่มต้น `http://127.0.0.1:8010` (ได้ host permission ใน manifest แล้ว ไม่ต้องกดขอเพิ่ม)
-- Admin Import URL: ค่าเริ่มต้น `http://127.0.0.1:8081/admin` (ปุ่ม "เปิดหน้า Import")
+- Admin URL: ค่าเริ่มต้น `http://127.0.0.1:8081/admin` (ปุ่ม "เปิดหน้า Import")
 - รอบซิงก์อัตโนมัติ: ค่าเริ่มต้น 10 นาที
 
 ## หมายเหตุ
 - extension เก่า (`Gemini Web2API Cookie Sync`, `Gemini Api Agent`) และ extension ใน Lemur ให้ปิด/ลบออกก่อน กันซิงก์ทับกัน
-- **Lemur/Chrome ใช้ไม่ได้**: cookie ขาด `__Secure-1PSIDTS` และถูกผูกอุปกรณ์ (DBSC) — ทดสอบแล้วทั้ง extension v2.1.0 (partitioned scan) และ RotateCookies ฝั่งเซิร์ฟเวอร์ด้วย uTLS ของเซิร์ฟเวอร์ ได้ HTTP 401 จึงต้องใช้ Firefox เท่านั้น
+- **Chrome/Chromium และ DBSC:** extension พยายามอ่านคุกกี้ให้ครบที่สุดรวม partitioned cookies แต่ Chrome/Chromium ที่ลงชื่อ Google แล้วอาจผูก session กับอุปกรณ์ด้วย DBSC ทำให้ `__Secure-1PSIDTS` ถูกจำกัดหรือเซิร์ฟเวอร์นำไปใช้ต่อไม่ได้ (มักได้ HTTP 401/403 ตอนทดสอบบัญชี) — extension จะขึ้นคำเตือนถ้าไม่พบ `__Secure-1PSIDTS`; ถ้าเจอปัญหานี้กับบัญชี Pro ให้ใช้ Firefox Nightly
 - ทางเลือกถ้าไม่ใช้ extension บน Firefox: คัดลอก cookie จาก Firefox ไปวางใน Admin → Import account → Import from cookie (ต้องมี `__Secure-1PSIDTS` + `OSID`)
 - หลัง import สำเร็จ เซิร์ฟเวอร์จะหมุน `__Secure-1PSIDTS` เองทุก 10 นาที; ไม่ควรใช้บัญชี Google เดียวกันกับบริการอื่นพร้อมกัน

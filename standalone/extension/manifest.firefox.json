@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Gemini Auto Cookie Sync (Web2API)",
+  "version": "2.2.3",
+  "description": "ดึงคุกกี้ gemini.google.com อัตโนมัติ แล้วส่งเข้า Gemini-Web2API v1.5.1 (ikhsan3adi) ผ่าน bridge ในเครื่อง",
+  "permissions": ["cookies", "alarms", "storage"],
+  "host_permissions": [
+    "https://google.com/*",
+    "https://*.google.com/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "action": {
+    "default_title": "Gemini Auto Cookie Sync",
+    "default_popup": "popup.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "gemini-web2api-mag1c-sync@local.dev",
+      "strict_min_version": "128.0"
+    }
+  }
+}

@@ -45,11 +45,8 @@ function isGoogleDomain(domain) {
 // partitionKey is supplied, which can hide __Secure-1PSIDTS from the export.
 const PARTITION_SITES = [
   "https://gemini.google.com",
-  "https://gemini.google.com/",
   "https://accounts.google.com",
-  "https://accounts.google.com/",
   "https://www.google.com",
-  "https://www.google.com/",
   "https://google.com",
 ];
 
@@ -78,9 +75,17 @@ async function readCookies() {
   for (const store of stores) {
     const storePart = store.id ? { storeId: store.id } : {};
     queries.push({ domain: "google.com", ...storePart });
-    queries.push({ url: GEMINI_URL, ...storePart });
-    // Empty partitionKey asks Chromium for all partitioned cookies (supported
-    // on newer builds; harmless if rejected and caught below).
+    for (const url of [
+      GEMINI_URL,
+      "https://accounts.google.com/",
+      "https://www.google.com/",
+      "https://google.com/",
+    ]) {
+      queries.push({ url, ...storePart });
+    }
+    // Empty partitionKey asks Chromium for all partitioned cookies (Chrome 116+;
+    // harmless if rejected on older builds because each query is caught below).
+    queries.push({ partitionKey: {}, ...storePart });
     queries.push({ domain: "google.com", partitionKey: {}, ...storePart });
     for (const topLevelSite of PARTITION_SITES) {
       queries.push({ domain: "google.com", partitionKey: { topLevelSite }, ...storePart });
@@ -92,7 +97,10 @@ async function readCookies() {
   for (const list of lists) {
     for (const c of list || []) {
       if (!c || !c.name || !c.value || !isGoogleDomain(c.domain)) continue;
-      const key = `${c.name}|${c.domain}|${c.path || "/"}`;
+      const part = c.partitionKey && c.partitionKey.topLevelSite
+        ? String(c.partitionKey.topLevelSite)
+        : "";
+      const key = `${c.name}|${c.domain}|${c.path || "/"}|${part}`;
       if (seen.has(key)) continue;
       seen.add(key);
       const item = {
@@ -140,7 +148,7 @@ async function syncOnce(reason, force) {
       result.warnings.push("ไม่พบ OSID — เปิดหน้า gemini.google.com สักครั้งแล้วกด Sync now อีกที");
     }
     if (!names.has("__Secure-1PSIDTS") && !names.has("__Secure-3PSIDTS")) {
-      result.warnings.push("ไม่พบ __Secure-1PSIDTS — บราวเซอร์นี้อาจไม่ปล่อย cookie ตัวนี้ (เช่น Lemur/Chrome ที่ผูกอุปกรณ์) ทำให้เซิร์ฟเวอร์ปฏิเสธได้");
+      result.warnings.push("ไม่พบ __Secure-1PSIDTS — Chrome/Chromium ที่ผูกอุปกรณ์ (DBSC) อาจไม่ส่ง cookie ตัวนี้ ทำให้เซิร์ฟเวอร์ปฏิเสธได้; แนะนำ Firefox Nightly สำหรับบัญชี Pro");
     }
     const response = await fetch(cfg.bridge + "/sync", {
       method: "POST",

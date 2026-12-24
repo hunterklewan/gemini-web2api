@@ -6,6 +6,9 @@ RUNDIR="${GEMINI_WEB2API_RUNDIR:-/data/user/0/com.oc.inf/files/opt/gemini-web2ap
 PORT=8081
 PROXY_PORT=18444
 PY=$(command -v python3 2>/dev/null || echo /data/user/0/com.oc.inf/files/usr/bin/python3)
+SETSID=""
+if command -v setsid >/dev/null 2>&1; then SETSID="setsid"; fi
+export GEMINI_WEB2API_ACCOUNTS_FILE="${GEMINI_WEB2API_ACCOUNTS_FILE:-$RUNDIR/accounts.json}"
 mkdir -p "$BASE/logs" "$RUNDIR/logs"
 if [ ! -x "$RUNDIR/gemini-web2api" ]; then
   echo "missing binary: $RUNDIR/gemini-web2api"
@@ -22,7 +25,7 @@ if [ -f "$BASE/direct-proxy.pid" ] && kill -0 "$(cat "$BASE/direct-proxy.pid")" 
 else
   rm -f "$BASE/direct-proxy.pid"
   if ! curl -x "http://127.0.0.1:$PROXY_PORT" -sS -o /dev/null --max-time 3 https://gemini.google.com/ >/dev/null 2>&1; then
-    nohup setsid "$PY" "$BASE/direct-connect-proxy.py" >> "$BASE/logs/direct-proxy.log" 2>&1 < /dev/null &
+    nohup $SETSID "$PY" "$BASE/direct-connect-proxy.py" >> "$BASE/logs/direct-proxy.log" 2>&1 < /dev/null &
     echo $! > "$BASE/direct-proxy.pid"
     sleep 0.5
     if curl -x "http://127.0.0.1:$PROXY_PORT" -sS -o /dev/null --max-time 5 https://gemini.google.com/ >/dev/null 2>&1; then
@@ -40,7 +43,7 @@ cd "$RUNDIR" || exit 1
 if [ -f "$BASE/server.pid" ] && kill -0 "$(cat "$BASE/server.pid")" 2>/dev/null; then
   echo "server already running pid $(cat "$BASE/server.pid") on $PORT"
 else
-  nohup setsid "$RUNDIR/gemini-web2api" --config "$RUNDIR/config.json" --port "$PORT" >> "$BASE/logs/server.log" 2>&1 < /dev/null &
+  nohup $SETSID "$RUNDIR/gemini-web2api" --config "$RUNDIR/config.json" --port "$PORT" >> "$BASE/logs/server.log" 2>&1 < /dev/null &
   echo $! > "$BASE/server.pid"
   sleep 1
   if kill -0 "$(cat "$BASE/server.pid")" 2>/dev/null; then
@@ -61,7 +64,7 @@ else
     echo "missing bridge: $BASE/bridge.py"
     exit 1
   fi
-  nohup setsid "$PY" "$BASE/bridge.py" >> "$BASE/logs/bridge.log" 2>&1 < /dev/null &
+  nohup $SETSID "$PY" "$BASE/bridge.py" >> "$BASE/logs/bridge.log" 2>&1 < /dev/null &
   echo $! > "$BASE/bridge.pid"
   i=0
   until curl --noproxy '*' -sS --max-time 3 http://127.0.0.1:8010/health >/dev/null 2>&1; do

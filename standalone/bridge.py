@@ -12,13 +12,16 @@ import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-LISTEN_HOST = "127.0.0.1"
-LISTEN_PORT = 8010
-SERVER_URL = "http://127.0.0.1:8081"
+LISTEN_HOST = os.environ.get("GEMINI_WEB2API_BRIDGE_HOST", "127.0.0.1")
+LISTEN_PORT = int(os.environ.get("GEMINI_WEB2API_BRIDGE_PORT", "8010"))
+SERVER_URL = os.environ.get("GEMINI_WEB2API_SERVER_URL", "http://127.0.0.1:8081")
 ADMIN_TOKEN = os.environ.get("GEMINI_WEB2API_ADMIN_TOKEN", "")
-PROXY_URL = "http://127.0.0.1:18444"
-AUTH_USER = "0"
-ACCOUNTS_FILE = "/data/user/0/com.oc.inf/files/opt/gemini-web2api-ikhsan/accounts.json"
+PROXY_URL = os.environ.get("GEMINI_WEB2API_PROXY_URL", "http://127.0.0.1:18444")
+AUTH_USER = os.environ.get("GEMINI_WEB2API_AUTH_USER", "0")
+ACCOUNTS_FILE = os.environ.get(
+    "GEMINI_WEB2API_ACCOUNTS_FILE",
+    "/data/user/0/com.oc.inf/files/opt/gemini-web2api-ikhsan/accounts.json",
+)
 MAX_BODY = 2 * 1024 * 1024
 
 CORS_HEADERS = {
@@ -235,8 +238,9 @@ def handle_sync(body):
     payload = {
         "cookie": json.dumps(clean_cookies, ensure_ascii=False, separators=(",", ":")),
         "auth_user": AUTH_USER,
-        "proxy": PROXY_URL,
     }
+    if PROXY_URL:
+        payload["proxy"] = PROXY_URL
     if existing_id:
         payload["id"] = existing_id
     else:

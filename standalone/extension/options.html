@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Gemini Auto Cookie Sync — ตั้งค่า</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="options">
+  <h1>Gemini Auto Cookie Sync</h1>
+  <p class="hint">ดึง cookie ของ <code>gemini.google.com</code> จากบราวเซอร์นี้ แล้วส่งเข้า Gemini-Web2API v1.5.1 ผ่าน bridge ในเครื่องอัตโนมัติ — cookie ถูกส่งไปที่ bridge ที่กรอกด้านล่างเท่านั้น ไม่มี token ต้องใช้</p>
+
+  <label>Bridge URL (ค่าเริ่มต้น <code>http://127.0.0.1:8010</code>)
+    <input id="bridge" type="url" placeholder="http://127.0.0.1:8010">
+  </label>
+  <p id="bridgeWarn" class="warn" hidden>ไม่ได้เป็น http://127.0.0.1 — cookie จะออกจากเครื่องนี้ ระวัง!</p>
+
+  <label>หน้า Import ของ Admin (เอาไว้เปิดจากปุ่มในป๊อปอัป)
+    <input id="adminUrl" type="url" placeholder="http://127.0.0.1:8081/admin">
+  </label>
+
+  <label>ส่งอัตโนมัติทุกกี่นาที
+    <input id="intervalMin" type="number" min="1" max="120">
+  </label>
+
+  <p class="hint">การทำงาน: ตรวจ cookie ทุกครั้งที่ cookie สำคัญเปลี่ยน และตามเวลาที่ตั้ง — ถ้าเซิร์ฟเวอร์มีบัญชีที่ใช้งานได้อยู่แล้วจะข้ามให้ (กันเขียนทับ cookie ที่เซิร์ฟเวอร์หมุนเองทุก 10 นาที) กด <b>Sync now</b> เพื่อบังคับอัปเดต</p>
+  <p class="hint"><b>หมายเหตุ:</b> ถ้ายังมี extension เก่า (Gemini Web2API Cookie Sync / Gemini Api Agent) ให้ปิดหรือลบออกก่อน กันซิงค์ทับกัน</p>
+
+  <div class="actions">
+    <button id="save" type="button" class="primary">บันทึก &amp; Sync now</button>
+    <button id="test" type="button">ทดสอบ bridge</button>
+    <span id="status"></span>
+  </div>
+  <pre id="result" class="result" hidden></pre>
+
+  <script src="options.js"></script>
+</body>
+</html>

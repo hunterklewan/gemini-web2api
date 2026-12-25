@@ -23,7 +23,7 @@
   </label>
 
   <p class="hint">การทำงาน: ตรวจ cookie ทุกครั้งที่ cookie สำคัญเปลี่ยน และตามเวลาที่ตั้ง — ถ้าเซิร์ฟเวอร์มีบัญชีที่ใช้งานได้อยู่แล้วจะข้ามให้ (กันเขียนทับ cookie ที่เซิร์ฟเวอร์หมุนเองทุก 10 นาที) กด <b>Sync now</b> เพื่อบังคับอัปเดต</p>
-  <p class="hint"><b>หลายบัญชี:</b> ใช้ Firefox Multi-Account Containers หรือโปรไฟล์แยกกัน (1 container/โปรไฟล์ = 1 บัญชี Google) แล้วกด Sync now ระบบจะส่งทุก container เข้าพูลเป็นคนละบัญชีอัตโนมัติ; ถ้าอยู่โปรไฟล์เดียวกันหลายบัญชีผ่าน Google account switcher จะใช้ cookie ร่วมกันและอาจซิงก์ได้เพียงบัญชีเดียว</p>
+  <p class="hint"><b>หลายบัญชีใน Firefox โปรไฟล์เดียว:</b> วิธีที่ง่ายที่สุดคือเปิดแท็บ <code>gemini.google.com</code> ของแต่ละบัญชีที่ล็อกอินอยู่ให้ค้างไว้ (เช่นแท็บ <code>/u/0/</code>, <code>/u/1/</code>, <code>/u/2/</code> หรือ <code>?authuser=1</code>) แล้วกด <b>Sync now</b> — extension จะอ่านเลข <code>authuser</code> จากแท็บ แล้วส่ง cookie พร้อม <code>auth_user</code> แยกให้เซิร์ฟเวอร์สร้าง/อัปเดตบัญชีละตัว; หรือใช้ Firefox Multi-Account Containers / แยกโปรไฟล์ (1 คอนเทนเนอร์ = 1 บัญชี) ก็ซิงก์ทุกคอนเทนเนอร์พร้อมกันได้</p>
   <p class="hint"><b>หมายเหตุ:</b> ถ้ายังมี extension เก่า (Gemini Web2API Cookie Sync / Gemini Api Agent) ให้ปิดหรือลบออกก่อน กันซิงค์ทับกัน</p>
 
   <div class="actions">

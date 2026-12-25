@@ -62,25 +62,100 @@ async function queryCookies(query) {
 // private store, etc.) holds a separate login. Read each store separately so
 // cookies from one store cannot overwrite another store's account when
 // deduplicating by cookie name/domain/path.
-async function cookieStoreIds() {
-  const ids = [];
+async function cookieStores() {
+  const stores = [];
+  const seen = new Set();
   try {
     for (const store of await api.cookies.getAllCookieStores()) {
-      if (store && store.id && !ids.includes(store.id)) ids.push(store.id);
+      if (!store || !store.id || seen.has(store.id)) continue;
+      seen.add(store.id);
+      stores.push({
+        id: store.id,
+        tabIds: Array.isArray(store.tabIds) ? store.tabIds : [],
+      });
     }
   } catch (_) {}
-  if (!ids.length) ids.push(undefined);
-  return ids;
+  if (!stores.length) stores.push({ id: undefined, tabIds: [] });
+  return stores;
+}
+
+function authIndexFromTab(tab) {
+  const rawUrl = tab && typeof tab.url === "string" ? tab.url : "";
+  if (!rawUrl) return null;
+  let u;
+  try {
+    u = new URL(rawUrl);
+  } catch (_) {
+    return null;
+  }
+  if (u.protocol !== "https:") return null;
+  const host = u.hostname.toLowerCase();
+  if (host !== "gemini.google.com" && host !== "accounts.google.com") return null;
+  let index = null;
+  const pathMatch = u.pathname.match(/^\/u\/(\d+)(?:\/|$)/);
+  if (pathMatch) {
+    index = pathMatch[1];
+  } else if (host === "gemini.google.com") {
+    const queryIndex = u.searchParams.get("authuser");
+    if (queryIndex && /^\d{1,3}$/.test(queryIndex)) index = queryIndex;
+  }
+  if (index === null) {
+    // A bare gemini.google.com tab is the default account (authuser 0).
+    return host === "gemini.google.com" ? "0" : null;
+  }
+  if (!/^\d{1,3}$/.test(index)) return null;
+  return String(parseInt(index, 10));
+}
+
+// Some Google profiles keep several accounts in one cookie jar and select
+// them with the authuser index in the URL (/u/1/, /u/2/ or ?authuser=1).
+// Map the Gemini tabs open in each cookie store to those indexes so the
+// bridge can create/find a separate pool account per authuser value.
+async function detectAuthUsers(stores) {
+  let tabs = [];
+  try {
+    tabs = await api.tabs.query({});
+  } catch (_) {}
+  const storeByTabId = new Map();
+  for (const store of stores) {
+    if (!store || !store.id) continue;
+    for (const tabId of store.tabIds || []) storeByTabId.set(tabId, store.id);
+  }
+  const byStore = new Map();
+  for (const tab of tabs || []) {
+    const index = authIndexFromTab(tab);
+    if (index === null) continue;
+    let key;
+    if (typeof tab.cookieStoreId === "string" && tab.cookieStoreId) {
+      key = tab.cookieStoreId;
+    } else if (tab.id != null && storeByTabId.has(tab.id)) {
+      key = storeByTabId.get(tab.id);
+    } else {
+      key = "__all__";
+    }
+    if (!byStore.has(key)) byStore.set(key, new Set());
+    byStore.get(key).add(index);
+  }
+  if (!byStore.size) byStore.set("__all__", new Set());
+  return { byStore };
+}
+
+function authUsersForStore(storeId, detection) {
+  let set = detection.byStore.get(storeId || "");
+  if (!set || !set.size) set = detection.byStore.get("__all__");
+  if (!set || !set.size) set = new Set(["0"]);
+  return [...set].sort((a, b) => Number(a) - Number(b));
 }
 
 // Read cookies applicable to gemini.google.com and all google.com subdomains
 // (accounts.google.com cookies can help the server issue a fresh OSID).
 // Includes Partitioned cookies in every store and known partition site.
 // Returns [{ storeId, cookies }] with one session per cookie store.
-async function readCookieSessions() {
-  const storeIds = await cookieStoreIds();
+async function readCookieSessions(stores) {
+  const storeInfos = stores || await cookieStores();
   const sessions = [];
-  for (const storeId of storeIds) {
+  for (const store of storeInfos) {
+    const storeId = store && store.id;
     const storePart = storeId ? { storeId } : {};
     const queries = [];
     queries.push({ domain: "google.com", ...storePart });
@@ -135,17 +210,28 @@ async function readCookieSessions() {
 }
 
 async function cookieStatus() {
-  const sessions = await readCookieSessions();
+  const stores = await cookieStores();
+  const sessions = await readCookieSessions(stores);
+  const detection = await detectAuthUsers(stores);
   const cookies = sessions.flatMap((s) => s.cookies || []);
   const names = new Set(cookies.map((c) => c.name));
-  const readySessions = sessions.filter((s) => {
-    const n = new Set((s.cookies || []).map((c) => c.name));
-    return n.has("__Secure-1PSID") && n.has("SAPISID");
-  }).length;
+  const authUsers = new Set();
+  let readySessions = 0;
+  let readyLogins = 0;
+  for (const session of sessions) {
+    const n = new Set((session.cookies || []).map((c) => c.name));
+    if (!n.has("__Secure-1PSID") || !n.has("SAPISID")) continue;
+    readySessions += 1;
+    const indexes = authUsersForStore(session.storeId, detection);
+    readyLogins += indexes.length;
+    for (const index of indexes) authUsers.add(index);
+  }
   return {
     count: cookies.length,
     sessionCount: sessions.length,
     readySessions,
+    readyLogins,
+    authUsers: [...authUsers].sort((a, b) => Number(a) - Number(b)),
     hasPSID: names.has("__Secure-1PSID"),
     hasSAPISID: names.has("SAPISID"),
     hasOSID: names.has("OSID") || names.has("__Secure-OSID"),
@@ -161,12 +247,15 @@ async function syncOnce(reason, force) {
   };
   try {
     const cfg = await loadConfig();
-    const sessions = await readCookieSessions();
+    const stores = await cookieStores();
+    const sessions = await readCookieSessions(stores);
+    const detection = await detectAuthUsers(stores);
     const ready = [];
     for (const session of sessions) {
       const names = new Set(session.cookies.map((c) => c.name));
       if (names.has("__Secure-1PSID") && names.has("SAPISID")) {
-        ready.push({ session, names });
+        const authUsers = authUsersForStore(session.storeId, detection);
+        ready.push({ session, names, authUsers });
       }
     }
     if (!ready.length) {
@@ -177,38 +266,49 @@ async function syncOnce(reason, force) {
     let lastOk = null;
     const labels = [];
     const failures = [];
-    for (const { session, names } of ready) {
+    for (const { session, names, authUsers } of ready) {
       if (!names.has("OSID") && !names.has("__Secure-OSID")) {
         addWarning("ไม่พบ OSID — เปิดหน้า gemini.google.com สักครั้งแล้วกด Sync now อีกที");
       }
       if (!names.has("__Secure-1PSIDTS") && !names.has("__Secure-3PSIDTS")) {
         addWarning("ไม่พบ __Secure-1PSIDTS — Chrome/Chromium ที่ผูกอุปกรณ์ (DBSC) อาจไม่ส่ง cookie ตัวนี้ ทำให้เซิร์ฟเวอร์ปฏิเสธได้; แนะนำ Firefox Nightly สำหรับบัญชี Pro");
       }
-      try {
-        const response = await fetch(cfg.bridge + "/sync", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ cookies: session.cookies, force: !!force }),
-          credentials: "omit",
-        });
-        let data = {};
+      for (const authUser of authUsers) {
         try {
-          data = await response.json();
-        } catch (_) {}
-        if (!response.ok) {
-          throw new Error(data.message || data.error || "HTTP " + response.status);
+          const response = await fetch(cfg.bridge + "/sync", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              cookies: session.cookies,
+              force: !!force,
+              auth_user: authUser,
+            }),
+            credentials: "omit",
+          });
+          let data = {};
+          try {
+            data = await response.json();
+          } catch (_) {}
+          if (!response.ok) {
+            throw new Error(data.message || data.error || "HTTP " + response.status);
+          }
+          if (!data.ok) {
+            throw new Error(data.error || data.message || "ซิงค์ไม่สำเร็จ");
+          }
+          okCount += 1;
+          lastOk = data;
+          const rawLabel = data.label || data.account_id || "";
+          const accountAuthUser = String(data.auth_user || authUser);
+          const shownLabel = rawLabel && accountAuthUser !== "0"
+            ? `${rawLabel} [authuser ${accountAuthUser}]`
+            : rawLabel;
+          if (shownLabel && !labels.includes(shownLabel)) labels.push(shownLabel);
+          for (const warning of data.warnings || []) addWarning(warning);
+        } catch (e) {
+          const message = String((e && e.message) || e);
+          const where = `${session.storeId || "default"}/authuser ${authUser}`;
+          failures.push(`${where}: ${message}`);
         }
-        if (!data.ok) {
-          throw new Error(data.error || data.message || "ซิงค์ไม่สำเร็จ");
-        }
-        okCount += 1;
-        lastOk = data;
-        const label = data.label || data.account_id || "";
-        if (label && !labels.includes(label)) labels.push(label);
-        for (const warning of data.warnings || []) addWarning(warning);
-      } catch (e) {
-        const message = String((e && e.message) || e);
-        failures.push((session.storeId ? `${session.storeId}: ` : "") + message);
       }
     }
 
@@ -219,6 +319,7 @@ async function syncOnce(reason, force) {
         state: a.state || "",
         enabled: a.enabled !== false,
         last_error: a.last_error || "",
+        auth_user: a.auth_user != null ? String(a.auth_user) : "",
       }));
       result.counts = lastOk.counts || null;
     }

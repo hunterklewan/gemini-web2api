@@ -15,6 +15,10 @@ function renderCookies(s) {
   }
   const sessions = Number(s.sessionCount) || 0;
   const ready = Number(s.readySessions) || 0;
+  const readyLogins = Number(s.readyLogins) || ready;
+  const authUsers = Array.isArray(s.authUsers) && s.authUsers.length
+    ? ` | authuser: ${s.authUsers.join(", ")}`
+    : "";
   const storeInfo = sessions > 1 ? ` จาก ${sessions} บัญชี/คอนเทนเนอร์` : "";
   if (!s.hasPSID || !s.hasSAPISID) {
     $("cookieStatus").textContent = `พบ cookie Google ${s.count} ตัว แต่ยังไม่พบการล็อกอิน (__Secure-1PSID / SAPISID) — เปิด gemini.google.com แล้วล็อกอินก่อน`;
@@ -25,10 +29,10 @@ function renderCookies(s) {
   if (!s.hasOSID) missing.push("OSID");
   if (!s.hasPSIDTS) missing.push("__Secure-1PSIDTS");
   if (missing.length) {
-    $("cookieStatus").textContent = `พบ cookie ${s.count} ตัว${storeInfo} แต่ขาด: ${missing.join(", ")} — อาจซิงค์ไม่ผ่าน`;
+    $("cookieStatus").textContent = `พบ cookie ${s.count} ตัว${storeInfo} แต่ขาด: ${missing.join(", ")} — อาจซิงค์ไม่ผ่าน${authUsers}`;
     $("cookieStatus").className = "box warn";
   } else {
-    $("cookieStatus").textContent = `พร้อม: พบ cookie ${s.count} ตัว${storeInfo}${sessions ? ` (${ready || sessions} บัญชีพร้อมซิงก์)` : ""} — มี PSID, SAPISID, OSID, PSIDTS`;
+    $("cookieStatus").textContent = `พร้อม: พบ cookie ${s.count} ตัว${storeInfo}${readyLogins ? ` (จะซิงก์ ${readyLogins} บัญชี)` : ""}${authUsers} — มี PSID, SAPISID, OSID, PSIDTS`;
     $("cookieStatus").className = "box ok";
   }
 }
@@ -50,7 +54,8 @@ function renderResult(r) {
   }
   for (const w of r.warnings || []) addLine("⚠ " + w, "warn");
   for (const a of r.accounts || []) {
-    addLine(`${a.email || a.account_id} — ${a.state || "?"}${a.last_error ? " (" + a.last_error + ")" : ""}`, a.state === "available" ? "ok" : "");
+    const auth = a.auth_user != null && a.auth_user !== "" && String(a.auth_user) !== "0" ? ` [u${a.auth_user}]` : "";
+    addLine(`${a.email || a.account_id}${auth} — ${a.state || "?"}${a.last_error ? " (" + a.last_error + ")" : ""}`, a.state === "available" ? "ok" : "");
   }
 }
 

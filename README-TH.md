@@ -14,7 +14,7 @@ standalone/
 ├── stop.sh                   # ปิดทั้งสามตัว
 ├── direct-connect-proxy.py   # CONNECT proxy สำหรับ DNS ของ binary Go บน Android
 ├── bridge.py                 # bridge 8010 รับคุกกี้จาก extension -> Admin API 8081
-└── extension/                # source extension v2.2.4 + ไฟล์ build ใน extension/dist/
+└── extension/                # source extension v2.2.5 + ไฟล์ build ใน extension/dist/
 README-TH.md                  # เอกสารนี้
 ```
 
@@ -75,9 +75,13 @@ OpenCode จะส่ง `reasoning_effort` ไปเซิร์ฟเวอร
 
 ถ้าแก้ config แล้วไม่เห็นโมเดล/ variant ใหม่ ให้ `/reload` หรือเปิดแชทใหม่
 
-## Extension ซิงก์คุกกี้ (v2.2.4)
+## Extension ซิงก์คุกกี้ (v2.2.5)
 
-> **หลายบัญชีใน Firefox:** ใช้ Firefox Multi-Account Containers (1 คอนเทนเนอร์ = 1 บัญชี Google) หรือแยกโปรไฟล์ — v2.2.4 อ่านทุก cookie store และส่งแยกบัญชีต่อกัน (ก่อนหน้านี้ dedup ข้าม store ทำให้หลายบัญชีรวมเป็นบัญชีเดียว)
+> **หลายบัญชีใน Firefox/Chrome:** มี 2 วิธี
+> 1. **โปรไฟล์เดียวหลายบัญชี Google (multi-login):** เปิดแท็บ `gemini.google.com` ของทุกบัญชีค้างไว้ (URL มี `/u/0/`, `/u/1/`, `/u/2/` … หรือ `?authuser=N`) แล้วกด **Sync now** — v2.2.5 อ่านค่า `authuser` จากแท็บ และส่ง `auth_user` ไปกับคุกกี้ให้ bridge สร้าง/อัปเดตบัญชีแยกกัน
+> 2. **Firefox Multi-Account Containers / แยกโปรไฟล์:** 1 คอนเทนเนอร์ = 1 บัญชี Google, กด Sync now ครั้งเดียวซิงก์ทุกคอนเทนเนอร์
+>
+> ต้องใช้ `standalone/bridge.py` ใหม่ (รองรับ `auth_user`) และรีสตาร์ท bridge หลังอัปเดต
 
 
 Extension `Gemini Auto Cookie Sync (Web2API)` ส่งคุกกี้ `gemini.google.com` เข้า bridge 8010
@@ -85,10 +89,10 @@ Extension `Gemini Auto Cookie Sync (Web2API)` ส่งคุกกี้ `gemin
 
 ไฟล์ติดตั้ง:
 
-- Chrome/Chromium/Edge/Brave (Desktop) หรือ Lemur (Android ที่รองรับ): `standalone/extension/dist/gemini-auto-cookie-sync-2.2.4.zip`
-  (หรือ `/storage/emulated/0/Download/gemini-auto-cookie-sync-2.2.4.zip`)
-- Firefox Nightly: `standalone/extension/dist/gemini-auto-cookie-sync-2.2.4.xpi`
-  (หรือ `/storage/emulated/0/Download/gemini-auto-cookie-sync-2.2.4.xpi`)
+- Chrome/Chromium/Edge/Brave (Desktop) หรือ Lemur (Android ที่รองรับ): `standalone/extension/dist/gemini-auto-cookie-sync-2.2.5.zip`
+  (หรือ `/storage/emulated/0/Download/gemini-auto-cookie-sync-2.2.5.zip`)
+- Firefox Nightly: `standalone/extension/dist/gemini-auto-cookie-sync-2.2.5.xpi`
+  (หรือ `/storage/emulated/0/Download/gemini-auto-cookie-sync-2.2.5.xpi`)
 
 > **Chrome/Chromium:** ใช้ได้บน Chrome Desktop / Edge / Brave / Chromium (แตก ZIP แล้ว Load unpacked) และ Lemur/Chromium ที่รองรับ ZIP
 > **Google Chrome บน Android ยังไม่รองรับ extension** — บน Android ให้ใช้ Firefox Nightly (XPI) หรือ Lemur/Chromium
@@ -97,11 +101,12 @@ Extension `Gemini Auto Cookie Sync (Web2API)` ส่งคุกกี้ `gemin
 วิธีใช้:
 
 1. เปิด `start.sh` ให้ทั้งสามพอร์ตทำงานก่อน
-2. ติดตั้ง/อัปเดต extension เป็น v2.2.4 (Chrome Desktop: แตก ZIP แล้ว Load unpacked; Firefox: ติดตั้ง XPI; Lemur: Load extension/zip)
+2. ติดตั้ง/อัปเดต extension เป็น v2.2.5 (Chrome Desktop: แตก ZIP แล้ว Load unpacked; Firefox: ติดตั้ง XPI; Lemur: Load extension/zip)
 3. เปิด Options ของ extension ตรวจค่า
    - Bridge URL: `http://127.0.0.1:8010`
    - Admin URL: `http://127.0.0.1:8081/admin`
-4. ล็อกอิน Google Gemini ด้วยบัญชีที่ต้องการ แล้วกด **Sync now** (หรือเปิด popup ใน v2.2.4 จะ force sync เอง)
+4. ล็อกอิน Google Gemini ด้วยบัญชีที่ต้องการ แล้วกด **Sync now** (หรือเปิด popup ใน v2.2.5 จะ force sync เอง)
+   - หลายบัญชีในโปรไฟล์เดียว: เปิดแท็บ Gemini ของแต่ละบัญชี (`/u/0/`, `/u/1/` …) ค้างไว้ก่อนกด Sync now; แต่ละบัญชีจะเข้าพูลเป็นคนละรายการพร้อม `auth_user` ของตัวเอง
 5. สลับไปบัญชี Google ถัดไปแล้วกด Sync now ซ้ำ ระบบจะเพิ่มเป็น `account-2`, `account-3`, ... ในพูล
 6. ทดสอบใน extension ได้ที่ปุ่ม “ทดสอบ bridge” ต้องขึ้น `bridge ทำงาน (upstream ต่อได้)`
 7. ตรวจพูลด้วย `curl --noproxy '*' -s http://127.0.0.1:8010/status`

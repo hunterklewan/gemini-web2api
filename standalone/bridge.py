@@ -7,6 +7,7 @@ upserts through the new server's admin API. No cookie values are logged.
 """
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -34,6 +35,33 @@ CORS_HEADERS = {
 
 def log(message):
     print(message, flush=True)
+
+
+def normalize_auth_user(value, default=None):
+    if value is None or value == "":
+        value = AUTH_USER if default is None else default
+    if isinstance(value, bool):
+        raise ValueError("invalid_auth_user")
+    if isinstance(value, int):
+        value = str(value)
+    if not isinstance(value, str):
+        raise ValueError("invalid_auth_user")
+    value = value.strip()
+    if not re.fullmatch(r"\d{1,4}", value):
+        raise ValueError("invalid_auth_user")
+    return str(int(value))
+
+
+def account_auth_user(account):
+    if not isinstance(account, dict):
+        return "0"
+    value = account.get("auth_user")
+    if value is None or value == "":
+        return "0"
+    try:
+        return normalize_auth_user(value)
+    except ValueError:
+        return str(value).strip()
 
 
 def admin_call(method, path, payload=None, timeout=25):
@@ -150,10 +178,12 @@ def identity_match(incoming, stored):
     return False
 
 
-def find_existing_id(cookie_items, cookie_values):
+def find_existing_id(cookie_items, cookie_values, auth_user="0"):
     stored_accounts = load_stored_accounts()
     for account in stored_accounts:
         if not isinstance(account, dict):
+            continue
+        if account_auth_user(account) != auth_user:
             continue
         stored_values = cookie_map_from_account(account)
         if identity_match(cookie_values, stored_values) and account.get("id"):
@@ -193,6 +223,7 @@ def public_account(view):
         "state": account_state(view),
         "enabled": bool(view.get("enabled")),
         "last_error": str(view.get("last_error") or ""),
+        "auth_user": account_auth_user(view),
     }
 
 
@@ -233,11 +264,12 @@ def handle_sync(body):
     if not values.get("SAPISID") or not values.get("__Secure-1PSID"):
         raise PermissionError("missing_auth_cookies")
 
+    auth_user = normalize_auth_user(body.get("auth_user", body.get("authuser")))
     accounts_before, _ = fetch_snapshot()
-    existing_id = find_existing_id(clean_cookies, values)
+    existing_id = find_existing_id(clean_cookies, values, auth_user)
     payload = {
         "cookie": json.dumps(clean_cookies, ensure_ascii=False, separators=(",", ":")),
-        "auth_user": AUTH_USER,
+        "auth_user": auth_user,
     }
     if PROXY_URL:
         payload["proxy"] = PROXY_URL
@@ -276,10 +308,11 @@ def handle_sync(body):
         warnings.append("ไม่พบ cookie OSID — อาจซิงก์ไม่ผ่าน")
     if not values.get("__Secure-1PSIDTS"):
         warnings.append("ไม่พบ cookie __Secure-1PSIDTS — อาจซิงก์ไม่ผ่าน")
+    auth_suffix = f" [auth_user {auth_user}]" if auth_user != "0" else ""
     if created:
-        message = f"เพิ่มบัญชีใหม่ {label} แล้ว (มี {total} บัญชีในพูล)"
+        message = f"เพิ่มบัญชีใหม่ {label}{auth_suffix} แล้ว (มี {total} บัญชีในพูล)"
     else:
-        message = f"อัปเดตคุกกี้บัญชี {label} แล้ว (มี {total} บัญชีในพูล)"
+        message = f"อัปเดตคุกกี้บัญชี {label}{auth_suffix} แล้ว (มี {total} บัญชีในพูล)"
     return {
         "ok": True,
         "action": "created" if created else "updated",
@@ -287,6 +320,7 @@ def handle_sync(body):
         "error": "",
         "account_id": account_id,
         "label": label,
+        "auth_user": auth_user,
         "accounts_count": total,
         "accounts": mapped_accounts,
         "counts": counts,
@@ -377,11 +411,14 @@ class BridgeHandler(BaseHTTPRequestHandler):
             return
         try:
             result = handle_sync(body)
-            log(f"sync ok action={result['action']} id={result.get('account_id')} label={result.get('label')} total={result.get('accounts_count')}")
+            log(f"sync ok action={result['action']} id={result.get('account_id')} label={result.get('label')} auth_user={result.get('auth_user')} total={result.get('accounts_count')}")
             self.send_json(200, result)
         except ValueError as exc:
             code = str(exc)
-            message = "ไม่พบรายการคุกกี้ในคำขอ" if code == "missing_cookies" else "ข้อมูลคำขอไม่ถูกต้อง"
+            message = {
+                "missing_cookies": "ไม่พบรายการคุกกี้ในคำขอ",
+                "invalid_auth_user": "auth_user ไม่ถูกต้อง (ต้องเป็นตัวเลข index เช่น 0, 1, 2)",
+            }.get(code, "ข้อมูลคำขอไม่ถูกต้อง")
             self.send_json(400, {"ok": False, "action": "error", "message": message, "error": code})
         except PermissionError:
             self.send_json(400, {

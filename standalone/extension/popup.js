@@ -13,6 +13,9 @@ function renderCookies(s) {
     $("cookieStatus").textContent = "ตรวจ cookie ไม่ได้: " + ((s && s.error) || "ไม่ทราบสาเหตุ");
     return;
   }
+  const sessions = Number(s.sessionCount) || 0;
+  const ready = Number(s.readySessions) || 0;
+  const storeInfo = sessions > 1 ? ` จาก ${sessions} บัญชี/คอนเทนเนอร์` : "";
   if (!s.hasPSID || !s.hasSAPISID) {
     $("cookieStatus").textContent = `พบ cookie Google ${s.count} ตัว แต่ยังไม่พบการล็อกอิน (__Secure-1PSID / SAPISID) — เปิด gemini.google.com แล้วล็อกอินก่อน`;
     $("cookieStatus").className = "box fail";
@@ -22,10 +25,10 @@ function renderCookies(s) {
   if (!s.hasOSID) missing.push("OSID");
   if (!s.hasPSIDTS) missing.push("__Secure-1PSIDTS");
   if (missing.length) {
-    $("cookieStatus").textContent = `พบ cookie ${s.count} ตัว แต่ขาด: ${missing.join(", ")} — อาจซิงค์ไม่ผ่าน`;
+    $("cookieStatus").textContent = `พบ cookie ${s.count} ตัว${storeInfo} แต่ขาด: ${missing.join(", ")} — อาจซิงค์ไม่ผ่าน`;
     $("cookieStatus").className = "box warn";
   } else {
-    $("cookieStatus").textContent = `พร้อม: พบ cookie ${s.count} ตัว (มี PSID, SAPISID, OSID, PSIDTS)`;
+    $("cookieStatus").textContent = `พร้อม: พบ cookie ${s.count} ตัว${storeInfo}${sessions ? ` (${ready || sessions} บัญชีพร้อมซิงก์)` : ""} — มี PSID, SAPISID, OSID, PSIDTS`;
     $("cookieStatus").className = "box ok";
   }
 }
@@ -40,7 +43,7 @@ function renderResult(r) {
   const when = new Date(r.at).toLocaleString("th-TH");
   if (r.ok) {
     $("summary").textContent = `${when} — ${r.message || "ซิงค์สำเร็จ"}`;
-    $("summary").className = "box ok";
+    $("summary").className = r.partial ? "box warn" : "box ok";
   } else {
     $("summary").textContent = `${when} — ล้มเหลว: ${r.error || r.message || "ไม่ทราบสาเหตุ"}`;
     $("summary").className = "box fail";
@@ -66,7 +69,7 @@ async function refresh() {
 async function syncNow() {
   if ($("syncNow").disabled) return;
   $("syncNow").disabled = true;
-  $("summary").textContent = "กำลังส่ง cookie และตรวจบัญชี… (อาจใช้เวลา 10–40 วินาที)";
+  $("summary").textContent = "กำลังส่ง cookie ทุกบัญชี/คอนเทนเนอร์ และตรวจบัญชี…";
   $("summary").className = "box";
   $("messages").textContent = "";
   try {

@@ -2,11 +2,11 @@
 
 > **สรุปภาษาไทย:** พร็อกซี่ **Gemini Web** (บัญชี Pro ใช้ **Helium / Neon** ได้) เป็น API แบบ OpenAI-compatible และ Anthropic-compatible สำหรับ OpenCode, Codex หรือแอปอื่น พร้อม **พูลหลายบัญชี** หมุนบัญชีอัตโนมัติเมื่อเจอโควต้า/429, **Extension ซิงก์คุกกี้**, bridge ในเครื่อง และคู่มือใช้งานภาษาไทยที่ [README-TH.md](README-TH.md)
 
-- **Repo นี้คือ:** fork ของ [ikhsan3adi/gemini-web2api](https://github.com/ikhsan3adi/gemini-web2api) (commit หลัก `1f763c04` / build `v1.5.1-0.20261223230539-1f763c04cf78`) + โฟลเดอร์ [`standalone/`](standalone/) สำหรับ Android/OpenCode และ Extension `Gemini Auto Cookie Sync` v2.2.3
+- **Repo นี้คือ:** fork ของ [ikhsan3adi/gemini-web2api](https://github.com/ikhsan3adi/gemini-web2api) (commit หลัก `1f763c04` / build `v1.5.1-0.20261223230539-1f763c04cf78`) + โฟลเดอร์ [`standalone/`](standalone/) สำหรับ Android/OpenCode และ Extension `Gemini Auto Cookie Sync` v2.2.4
 - **โมเดล:** `gemini-helium`, `gemini-4-neon`, `gemini-auto` — Helium/Neon รองรับโหมดคิด `low` / `medium` / `high` (variant `#low`, `#medium`, `#high`)
 - **ปลายทางในเครื่อง:** API `http://127.0.0.1:8081/v1` · Admin `http://127.0.0.1:8081/admin` · Cookie bridge `http://127.0.0.1:8010`
 - **เริ่มใช้งานภาษาไทย:** [README-TH.md](README-TH.md) — วิธีเปิด/ปิด, ตั้งค่า OpenCode, ติดตั้ง extension, เพิ่ม 5 บัญชี, สลับบัญชีอัตโนมัติ และ Admin API
-- **Extension:** [`standalone/extension/`](standalone/extension/) — ไฟล์ติดตั้ง `gemini-auto-cookie-sync-2.2.3.zip` (Chrome/Chromium/Edge/Brave/Firefox) อยู่ใน `standalone/extension/dist/`
+- **Extension:** [`standalone/extension/`](standalone/extension/) — ไฟล์ติดตั้ง `gemini-auto-cookie-sync-2.2.4.zip` (Chrome/Chromium/Edge/Brave/Firefox) อยู่ใน `standalone/extension/dist/`
 - **macOS:** ใช้ extension บน Chrome/Firefox ได้ และรันเซิร์ฟเวอร์ด้วย release `darwin_arm64`/`darwin_amd64` ของ upstream (ดูวิธีใน README-TH.md)
 - **ความปลอดภัย:** repo นี้ไม่มี API key, คุกกี้, ไฟล์ config หรือ accounts จริง
 

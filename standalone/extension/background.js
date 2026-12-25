@@ -58,22 +58,31 @@ async function queryCookies(query) {
   }
 }
 
-// Read cookies applicable to gemini.google.com and all google.com subdomains
-// (accounts.google.com cookies can help the server issue a fresh OSID).
-// Includes Partitioned cookies across every store and known partition site.
-async function readCookies() {
-  const seen = new Set();
-  const out = [];
-  const stores = [{ id: undefined }];
+// Each browser cookie store (Firefox Multi-Account Container, profile store,
+// private store, etc.) holds a separate login. Read each store separately so
+// cookies from one store cannot overwrite another store's account when
+// deduplicating by cookie name/domain/path.
+async function cookieStoreIds() {
+  const ids = [];
   try {
     for (const store of await api.cookies.getAllCookieStores()) {
-      if (store && store.id) stores.push({ id: store.id });
+      if (store && store.id && !ids.includes(store.id)) ids.push(store.id);
     }
   } catch (_) {}
+  if (!ids.length) ids.push(undefined);
+  return ids;
+}
 
-  const queries = [];
-  for (const store of stores) {
-    const storePart = store.id ? { storeId: store.id } : {};
+// Read cookies applicable to gemini.google.com and all google.com subdomains
+// (accounts.google.com cookies can help the server issue a fresh OSID).
+// Includes Partitioned cookies in every store and known partition site.
+// Returns [{ storeId, cookies }] with one session per cookie store.
+async function readCookieSessions() {
+  const storeIds = await cookieStoreIds();
+  const sessions = [];
+  for (const storeId of storeIds) {
+    const storePart = storeId ? { storeId } : {};
+    const queries = [];
     queries.push({ domain: "google.com", ...storePart });
     for (const url of [
       GEMINI_URL,
@@ -91,42 +100,52 @@ async function readCookies() {
       queries.push({ domain: "google.com", partitionKey: { topLevelSite }, ...storePart });
       queries.push({ url: GEMINI_URL, partitionKey: { topLevelSite }, ...storePart });
     }
-  }
 
-  const lists = await Promise.all(queries.map(queryCookies));
-  for (const list of lists) {
-    for (const c of list || []) {
-      if (!c || !c.name || !c.value || !isGoogleDomain(c.domain)) continue;
-      const part = c.partitionKey && c.partitionKey.topLevelSite
-        ? String(c.partitionKey.topLevelSite)
-        : "";
-      const key = `${c.name}|${c.domain}|${c.path || "/"}|${part}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const item = {
-        name: c.name,
-        value: c.value,
-        domain: c.domain,
-        path: c.path || "/",
-        secure: !!c.secure,
-        httpOnly: !!c.httpOnly,
-      };
-      if (c.sameSite) item.sameSite = c.sameSite;
-      if (typeof c.expirationDate === "number") item.expires = c.expirationDate;
-      if (c.partitionKey && c.partitionKey.topLevelSite) {
-        item.partitionKey = { topLevelSite: c.partitionKey.topLevelSite };
+    const lists = await Promise.all(queries.map(queryCookies));
+    const seen = new Set();
+    const cookies = [];
+    for (const list of lists) {
+      for (const c of list || []) {
+        if (!c || !c.name || !c.value || !isGoogleDomain(c.domain)) continue;
+        const part = c.partitionKey && c.partitionKey.topLevelSite
+          ? String(c.partitionKey.topLevelSite)
+          : "";
+        const key = `${c.name}|${c.domain}|${c.path || "/"}|${part}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const item = {
+          name: c.name,
+          value: c.value,
+          domain: c.domain,
+          path: c.path || "/",
+          secure: !!c.secure,
+          httpOnly: !!c.httpOnly,
+        };
+        if (c.sameSite) item.sameSite = c.sameSite;
+        if (typeof c.expirationDate === "number") item.expires = c.expirationDate;
+        if (c.partitionKey && c.partitionKey.topLevelSite) {
+          item.partitionKey = { topLevelSite: c.partitionKey.topLevelSite };
+        }
+        cookies.push(item);
       }
-      out.push(item);
     }
+    if (cookies.length) sessions.push({ storeId: storeId || "", cookies });
   }
-  return out;
+  return sessions;
 }
 
 async function cookieStatus() {
-  const cookies = await readCookies();
+  const sessions = await readCookieSessions();
+  const cookies = sessions.flatMap((s) => s.cookies || []);
   const names = new Set(cookies.map((c) => c.name));
+  const readySessions = sessions.filter((s) => {
+    const n = new Set((s.cookies || []).map((c) => c.name));
+    return n.has("__Secure-1PSID") && n.has("SAPISID");
+  }).length;
   return {
     count: cookies.length,
+    sessionCount: sessions.length,
+    readySessions,
     hasPSID: names.has("__Secure-1PSID"),
     hasSAPISID: names.has("SAPISID"),
     hasOSID: names.has("OSID") || names.has("__Secure-OSID"),
@@ -137,45 +156,88 @@ async function cookieStatus() {
 
 async function syncOnce(reason, force) {
   const result = { at: Date.now(), reason, force: !!force, items: [], warnings: [] };
+  const addWarning = (text) => {
+    if (text && !result.warnings.includes(text)) result.warnings.push(text);
+  };
   try {
     const cfg = await loadConfig();
-    const cookies = await readCookies();
-    const names = new Set(cookies.map((c) => c.name));
-    if (!names.has("__Secure-1PSID") || !names.has("SAPISID")) {
+    const sessions = await readCookieSessions();
+    const ready = [];
+    for (const session of sessions) {
+      const names = new Set(session.cookies.map((c) => c.name));
+      if (names.has("__Secure-1PSID") && names.has("SAPISID")) {
+        ready.push({ session, names });
+      }
+    }
+    if (!ready.length) {
       throw new Error("ยังไม่พบ cookie การล็อกอิน Google — เปิด gemini.google.com แล้วล็อกอินก่อน");
     }
-    if (!names.has("OSID") && !names.has("__Secure-OSID")) {
-      result.warnings.push("ไม่พบ OSID — เปิดหน้า gemini.google.com สักครั้งแล้วกด Sync now อีกที");
+
+    let okCount = 0;
+    let lastOk = null;
+    const labels = [];
+    const failures = [];
+    for (const { session, names } of ready) {
+      if (!names.has("OSID") && !names.has("__Secure-OSID")) {
+        addWarning("ไม่พบ OSID — เปิดหน้า gemini.google.com สักครั้งแล้วกด Sync now อีกที");
+      }
+      if (!names.has("__Secure-1PSIDTS") && !names.has("__Secure-3PSIDTS")) {
+        addWarning("ไม่พบ __Secure-1PSIDTS — Chrome/Chromium ที่ผูกอุปกรณ์ (DBSC) อาจไม่ส่ง cookie ตัวนี้ ทำให้เซิร์ฟเวอร์ปฏิเสธได้; แนะนำ Firefox Nightly สำหรับบัญชี Pro");
+      }
+      try {
+        const response = await fetch(cfg.bridge + "/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cookies: session.cookies, force: !!force }),
+          credentials: "omit",
+        });
+        let data = {};
+        try {
+          data = await response.json();
+        } catch (_) {}
+        if (!response.ok) {
+          throw new Error(data.message || data.error || "HTTP " + response.status);
+        }
+        if (!data.ok) {
+          throw new Error(data.error || data.message || "ซิงค์ไม่สำเร็จ");
+        }
+        okCount += 1;
+        lastOk = data;
+        const label = data.label || data.account_id || "";
+        if (label && !labels.includes(label)) labels.push(label);
+        for (const warning of data.warnings || []) addWarning(warning);
+      } catch (e) {
+        const message = String((e && e.message) || e);
+        failures.push((session.storeId ? `${session.storeId}: ` : "") + message);
+      }
     }
-    if (!names.has("__Secure-1PSIDTS") && !names.has("__Secure-3PSIDTS")) {
-      result.warnings.push("ไม่พบ __Secure-1PSIDTS — Chrome/Chromium ที่ผูกอุปกรณ์ (DBSC) อาจไม่ส่ง cookie ตัวนี้ ทำให้เซิร์ฟเวอร์ปฏิเสธได้; แนะนำ Firefox Nightly สำหรับบัญชี Pro");
+
+    if (lastOk) {
+      result.accounts = (lastOk.accounts || []).map((a) => ({
+        account_id: a.account_id || "",
+        email: a.email || "",
+        state: a.state || "",
+        enabled: a.enabled !== false,
+        last_error: a.last_error || "",
+      }));
+      result.counts = lastOk.counts || null;
     }
-    const response = await fetch(cfg.bridge + "/sync", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cookies, force: !!force }),
-      credentials: "omit",
-    });
-    let data = {};
-    try {
-      data = await response.json();
-    } catch (_) {}
-    if (!response.ok) {
-      throw new Error(data.message || data.error || "HTTP " + response.status);
+    result.ok = okCount > 0;
+    result.partial = result.ok && failures.length > 0;
+    if (result.ok) {
+      const total = lastOk && lastOk.counts ? lastOk.counts.total : null;
+      if (okCount === 1 && !failures.length) {
+        result.message = (lastOk && lastOk.message) || "ซิงค์สำเร็จ";
+      } else {
+        result.message = `ซิงก์แล้ว ${okCount} บัญชี: ${labels.join(", ") || "สำเร็จ"}${total != null ? ` (พูลมี ${total} บัญชี)` : ""}`;
+        if (failures.length) {
+          result.message += ` | ล้มเหลว ${failures.length}: ${failures.join("; ")}`;
+          result.error = failures.join("; ");
+        }
+      }
+    } else {
+      result.error = failures.join("; ") || "ซิงค์ไม่สำเร็จ";
     }
-    result.ok = !!data.ok;
-    result.action = data.action || "";
-    result.message = data.message || data.error || "";
-    result.error = data.ok ? "" : (data.error || data.message || "ซิงค์ไม่สำเร็จ");
-    result.accounts = (data.accounts || []).map((a) => ({
-      account_id: a.account_id || "",
-      email: a.email || "",
-      state: a.state || "",
-      enabled: a.enabled !== false,
-      last_error: a.last_error || "",
-    }));
-    result.warnings = result.warnings.concat(data.warnings || []);
-    result.counts = data.counts || null;
   } catch (e) {
     result.ok = false;
     result.error = String((e && e.message) || e);
